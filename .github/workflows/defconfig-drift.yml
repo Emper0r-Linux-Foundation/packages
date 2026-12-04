@@ -1,0 +1,53 @@
+name: Kernel defconfig drift
+
+on:
+  push:
+    paths:
+      - 'linux-emperor/config/**'
+      - '.github/workflows/defconfig-drift.yml'
+  pull_request:
+    paths:
+      - 'linux-emperor/config/**'
+      - '.github/workflows/defconfig-drift.yml'
+  workflow_dispatch:
+
+jobs:
+  defconfig-drift:
+    name: Check defconfig matches emperor.fragment
+    runs-on: ubuntu-latest
+    env:
+      KERNEL_REF: v7.4-rc3
+    steps:
+      - name: Checkout packages
+        uses: actions/checkout@v4
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libelf-dev libssl-dev pahole
+
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: torvalds/linux
+          ref: ${{ env.KERNEL_REF }}
+          path: linux
+
+      - name: Regenerate defconfig
+        run: |
+          set -eu
+          out="$PWD/out"
+          mkdir -p "$out"
+          make -C linux O="$out" x86_64_defconfig
+          linux/scripts/kconfig/merge_config.sh -m -O "$out" "$out/.config" "$PWD/linux-emperor/config/emperor.fragment"
+          make -C linux O="$out" olddefconfig
+          make -C linux O="$out" savedefconfig
+
+      - name: Fail on drift
+        run: |
+          set -eu
+          if ! diff -u linux-emperor/config/defconfig out/defconfig; then
+            echo "::error::linux-emperor/config/defconfig drifted from emperor.fragment"
+            echo "Regenerate with: make O=out x86_64_defconfig && scripts/kconfig/merge_config.sh -m -O out out/.config config/emperor.fragment && make O=out olddefconfig && make O=out savedefconfig && cp out/defconfig config/defconfig"
+            exit 1
+          fi
