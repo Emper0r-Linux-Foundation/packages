@@ -22,10 +22,14 @@ CONFIG_HARDENED_USERCOPY=y
 CONFIG_INIT_STACK_ALL_ZERO=y
 # Zero heap on allocation; typically <1%, up to ~7% on synthetic workloads.
 CONFIG_INIT_ON_ALLOC_DEFAULT_ON=y
+# Zero heap on free; reduces data lifetime, 3-5% typical cost.
+CONFIG_INIT_ON_FREE_DEFAULT_ON=y
 # Zero caller-used registers on return; <1%, shrinks ROP gadget surface.
 CONFIG_ZERO_CALL_USED_REGS=y
 # Randomize syscall-entry kernel stack offset; negligible cost.
 CONFIG_RANDOMIZE_KSTACK_OFFSET_DEFAULT=y
+# Poison kernel stack before returning from syscalls; ~1% cost, blocks info-leaks.
+CONFIG_KSTACK_ERASE=y
 # Stack canaries on array-bearing functions; small cost.
 CONFIG_STACKPROTECTOR_STRONG=y
 # Guard pages and virtually mapped kernel stacks; tiny TLB cost.
@@ -34,6 +38,8 @@ CONFIG_VMAP_STACK=y
 CONFIG_STRICT_KERNEL_RWX=y
 # W^X for modules; requires loader cooperation, no runtime cost.
 CONFIG_STRICT_MODULE_RWX=y
+# Test that rodata is properly marked read-only.
+CONFIG_DEBUG_RODATA_TEST=y
 
 # --- Allocator hardening ---
 # Randomize slab freelist order; small allocation-time cost.
@@ -48,6 +54,8 @@ CONFIG_KMALLOC_PARTITION_CACHES=y
 CONFIG_KMALLOC_PARTITION_RANDOM=y
 # Shuffle page allocator freelists; reduces allocation predictability.
 CONFIG_SHUFFLE_PAGE_ALLOCATOR=y
+# Randomize layout of sensitive kernel structures; limited to cache-line groups.
+CONFIG_RANDSTRUCT_PERFORMANCE=y
 
 # --- CPU / kernel attack surface ---
 # KASLR; keep on for every profile.
@@ -114,6 +122,8 @@ CONFIG_SECURITY_LOCKDOWN_LSM=y
 CONFIG_SECURITY_LOCKDOWN_LSM_EARLY=y
 # Off by default because "integrity" blocks hibernation, kexec, debugfs, /dev/mem.
 CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y
+# Restrict unprivileged dmesg; sysctl kernel.dmesg_restrict can override.
+CONFIG_SECURITY_DMESG_RESTRICT=y
 # ptrace_scope defaults to 1; can be raised to 2 at runtime.
 CONFIG_SECURITY_YAMA=y
 # Self-sandboxing for applications; no distro policy required.
@@ -121,6 +131,25 @@ CONFIG_SECURITY_LANDLOCK=y
 # One major LSM only; AppArmor is the desktop-friendly choice.
 CONFIG_SECURITY_APPARMOR=y
 CONFIG_LSM="landlock,lockdown,yama,apparmor"
+
+# --- Kernel data structure hardening ---
+# Check integrity of linked list manipulation.
+CONFIG_LIST_HARDENED=y
+# Trigger BUG when data corruption is detected in kernel structures.
+CONFIG_BUG_ON_DATA_CORRUPTION=y
+
+# --- Memory sealing ---
+# mseal system mappings (vdso, vvar, etc); breaks CHECKPOINT_RESTORE, UML, gVisor, rr.
+CONFIG_MSEAL_SYSTEM_MAPPINGS=y
+
+# --- /proc/pid/mem access ---
+# Never override memory mapping permissions for /proc/pid/mem.
+CONFIG_PROC_MEM_NO_FORCE=y
+
+# --- Usermode helpers ---
+# Disable all usermode helpers; userspace must handle firmware/module loading.
+CONFIG_STATIC_USERMODEHELPER=y
+CONFIG_STATIC_USERMODEHELPER_PATH=""
 
 # --- Responsiveness / build ---
 # One binary can boot as desktop or server; select with preempt=.
@@ -134,11 +163,18 @@ CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE=y
 
 # --- Optional profile switches (leave off unless justified) ---
 # CONFIG_CFI=y
-# CONFIG_KSTACK_ERASE=y
-# CONFIG_BUG_ON_DATA_CORRUPTION=y
-# CONFIG_MSEAL_SYSTEM_MAPPINGS=y
+# CONFIG_RANDSTRUCT_FULL=y
 # CONFIG_EFI_DISABLE_PCI_DMA=y
 # CONFIG_IOMMU_DEFAULT_DMA_STRICT=y
 # CONFIG_MODULE_COMPRESS=y
 # CONFIG_MODULE_COMPRESS_ZSTD=y
 # CONFIG_MODULE_COMPRESS_ALL=y
+# CONFIG_KASAN=y
+# CONFIG_KCSAN=y
+# CONFIG_UBSAN=y
+# CONFIG_DEBUG_PAGEALLOC=y
+# CONFIG_PAGE_TABLE_CHECK=y
+# CONFIG_PAGE_TABLE_CHECK_ENFORCED=y
+# CONFIG_DEBUG_VIRTUAL=y
+# CONFIG_LOCK_DOWN_KERNEL_FORCE_INTEGRITY=y
+# CONFIG_LOCK_DOWN_KERNEL_FORCE_CONFIDENTIALITY=y
